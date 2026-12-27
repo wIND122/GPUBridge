@@ -1,11 +1,12 @@
 # GPUBridge
 
-GPUBridge splits a sky-light visibility bake between a local GPU and a second
-computer over SSH. Each runs the same WGSL shader through wgpu-native. A
-nonblocking client lets a renderer keep drawing with its last completed map.
+GPUBridge splits lighting work between a local GPU and a second computer
+over SSH. Both run the same WGSL shaders through wgpu-native. Try a procedural
+sky visibility bake or replay edits to a voxel world with real geometry
+transfers, cache invalidation and a client-side light atlas.
 
 **Prototype status** · Metal and Vulkan · one local device and one SSH worker ·
-one procedural scene · no Minecraft changes or FPS claims
+three standalone lighting workloads · no Minecraft changes or FPS claims
 
 ![A 256 by 256 visibility bake showing the shadows of nine pavilion bays](docs/visibility.png)
 
@@ -24,6 +25,7 @@ python3 -m venv .venv
 .venv/bin/python -m pip install .
 .venv/bin/python -m gpubridge discover
 .venv/bin/python -m gpubridge bench --side 128 --rays 1024 --repeats 3
+.venv/bin/python -m gpubridge.chunks --width 8 --seed 42 --repeats 3
 ```
 
 With [uv](https://docs.astral.sh/uv/), replace the two environment setup commands
@@ -50,9 +52,27 @@ This launches one temporary worker, warms up both devices, measures link
 costs, then rotates through local, remote and combined modes. A lost worker
 invalidates a comparison. For a live cache use `--mode auto`, which can keep
 the whole job local or recover a lost partition. Standalone `--mode remote`
-needs no local GPU. Run `bench --help` for bounds and switches.
+needs no local GPU for the procedural bake. Run `bench --help` for bounds and switches.
 
-## How it works
+## Replay voxel lighting
+
+```sh
+.venv/bin/python -m gpubridge.chunks --host compute-node --directory GPUBridge \
+  --width 8 --seed 42 --repeats 5 --json chunks.json
+```
+
+The [chunk benchmark](docs/chunks.md) places and removes a boundary lamp,
+changes a roof, streams new columns and edits a light while work is pending.
+Every event is checked against an independent CPU solve and the client GPU's
+resident atlas. Even remote-only lighting needs a local GPU to publish the atlas.
+On the tested tailnet, keeping block-light propagation local was faster
+than every forced split. Adding `--visibility` selects a different workload
+that casts rays through transferred geometry. On two seeds its automatic
+schedule beat local by 1.23× and 1.28× over a full ten-event replay. Large
+bakes accounted for the gains. The [results and limits](docs/chunks.md#raycast-sky-visibility)
+explain what was measured and how to repeat it.
+
+## How the procedural bake works
 
 ```mermaid
 flowchart LR
@@ -105,6 +125,7 @@ acceleration, inbound listener or remote shader upload is involved.
 ## Project notes
 
 * [Benchmark method and results](docs/benchmarks.md)
+* [Chunk lighting, cache behavior and forced splits](docs/chunks.md)
 * [Fabric and mcopt feasibility](docs/minecraft.md)
 * [Development roadmap](docs/roadmap.md)
 * [Contributing and tests](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)

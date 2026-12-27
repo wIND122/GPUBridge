@@ -109,11 +109,16 @@ name = "gpubridge-lab"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "wgpu" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "wgpu", specifier = "==0.33.0" }]
+requires-dist = [
+    { name = "numpy", specifier = ">=1.26" },
+    { name = "wgpu", specifier = "==0.33.0" },
+]
 
 [[package]]
 name = "numpy"

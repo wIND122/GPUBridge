@@ -19,7 +19,8 @@ hardware shader and subprocess tests. On Linux, set
 `GPUBRIDGE_TEST_GPU=software` to allow a software Vulkan implementation for
 correctness tests. Software results never establish hardware performance.
 
-For performance changes follow [the benchmark method](docs/benchmarks.md).
+For performance changes follow [the procedural benchmark method](docs/benchmarks.md)
+or [the chunk replay protocol](docs/chunks.md).
 Keep negative runs, compare the same sample budget and report setup separately.
 Do not put host aliases, personal device identifiers, private paths, raw JSON,
 credentials or SSH configuration in patches. Submissions use the project's
