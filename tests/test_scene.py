@@ -25,7 +25,12 @@ class SceneTests(unittest.TestCase):
 
         gpu = GPU(software=os.getenv("GPUBRIDGE_TEST_GPU") == "software")
         for s in [Scene(4, 1, 0), Scene(9, 65), Scene(6, 128, 0xFFFFFFFF)]:
-            data = gpu.run(s, 0, 5).data + gpu.run(s, 5, s.size - 5).data
+            first = gpu.run(s, 0, 5)
+            if gpu.info["backend"] == "Metal":
+                self.assertIsNone(first.gpu_ms)
+            if first.gpu_ms is not None:
+                self.assertLessEqual(first.gpu_ms, first.service_ms)
+            data = first.data + gpu.run(s, 5, s.size - 5).data
             self.assertEqual(
                 list(memoryview(data).cast("I")), [reference(s, i) for i in range(s.size)]
             )
