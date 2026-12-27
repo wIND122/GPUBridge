@@ -1,5 +1,11 @@
 # Benchmark method
 
+This page covers the procedural bake. The [voxel replay](chunks.md) measures
+geometry, cache updates and client publication separately. Later chunk trials
+found inconsistent Metal timestamp counters. Treat historical Metal pass
+durations and overlap estimates below as unverified. Wall times were measured
+independently.
+
 ## What the experiment measures
 
 A pixel covers a point on a tiled pavilion floor. For each of its directions
@@ -103,3 +109,29 @@ The large fixture's output digest was
 `4df536485310fb844f882a906c27e33388122b68b2045979504f5bb8ffa52065`.
 Additional costs in a real renderer include changing geometry, invalidation,
 upload, competition with local drawing and results that expire before use.
+
+## Maximum procedural workload
+
+```sh
+.venv/bin/python -m gpubridge bench --host compute-node --side 512 --rays 8192 \
+  --seed 42 --repeats 9 --json max.json
+```
+
+Each bake requests 2,147,483,648 rays. Two later sessions used the same
+Metal and Vulkan paths, Tailscale and independently measured wall time.
+The first session's route checks differed. The second indicated Wi-Fi
+at both ends. All values are medians, with nine trials per mode per session.
+
+| Session | Empty RPC | Local | Remote | Combined | Speedup | Paired wins |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Route uncertain | 6.41 ms | 1,180.84 ms | 1,828.33 ms | 749.72 ms | 1.58× | 9/9 |
+| Stable route checks | 7.19 ms | 1,195.51 ms | 1,853.63 ms | 752.67 ms | 1.59× | 9/9 |
+
+The second session delivered 2,853 million requested rays/s combined.
+Its median worker share was 105,010 of 262,144 pixels. The median lower
+bound on **service** overlap was 666.96 ms, including host staging.
+No Metal pass timings were used. All 54 maps had the same digest and each
+session checked 11 points against the scalar reference. The digest was
+`d552e0cea198ea67c159ae604277f4c8efd4824068726eaed412c9bc960a51fb`.
+The scene is generated at each end. See [chunk measurements](chunks.md)
+for the cost of moving editable geometry.

@@ -4,6 +4,13 @@
 lighting bake justifies studying cache traffic. It does not show that a game
 would run faster.
 
+The [standalone chunk replay](chunks.md) measures both directions of transfer,
+invalidation and publication to a client GPU. Ordinary propagation lost to
+local lighting. A separate [cached sky visibility workload](chunks.md#raycast-sky-visibility)
+won on two synthetic seeds. Test representative edit frequencies, contention
+with local drawing, frame pacing and quality outside the game before proposing
+any opt-in experiment. No inference about Minecraft FPS follows from these runs.
+
 ## Integration surfaces
 
 [Fabric's world rendering guide](https://docs.fabricmc.net/develop/rendering/world)
