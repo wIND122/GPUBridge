@@ -51,7 +51,7 @@ def describe(adapter):
     }
 
 
-class GPU:
+class Device:
     def __init__(self, *, match="", software=False):
         if sys.byteorder != "little":
             raise RuntimeError("only little-endian hosts are supported")
@@ -75,6 +75,15 @@ class GPU:
             except (ImportError, AttributeError):
                 pass
         self.info["period_ns"] = self.period
+        # Some Metal intervals exceeded the full submission and readback wall
+        # time. Report capability separately from usable measurement data.
+        self.info["pass_timing"] = bool(self.period and self.info["backend"] != "Metal")
+
+
+class GPU(Device):
+    def __init__(self, *, match="", software=False):
+        super().__init__(match=match, software=software)
+        dev = self.dev
         shader = dev.create_shader_module(code=SHADER)
         self.pipeline = dev.create_compute_pipeline(
             layout="auto", compute={"module": shader, "entry_point": "main"}
@@ -90,7 +99,7 @@ class GPU:
             ],
         )
         self.writes = None
-        if self.period:
+        if self.info["pass_timing"]:
             self.query = dev.create_query_set(type="timestamp", count=2)
             self.writes = {
                 "query_set": self.query,
@@ -122,7 +131,7 @@ class GPU:
         finally:
             self.readback.unmap()
         elapsed = None
-        if self.period:
+        if self.writes:
             begin, end = struct.unpack_from("<QQ", raw)
             if end > begin:
                 elapsed = (end - begin) * self.period / 1e6
@@ -140,4 +149,6 @@ class GPU:
         data = b"".join(parts)
         ms = (time.perf_counter() - before) * 1000
         gpu_ms = sum(times) if None not in times else None
+        if gpu_ms is not None and gpu_ms > ms:
+            gpu_ms = None
         return Result(data, ms, gpu_ms, len(parts))

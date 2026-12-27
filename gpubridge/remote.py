@@ -22,7 +22,7 @@ from .protocol import (
 from .scene import SHADER_ID
 
 
-def command(host, directory, match=""):
+def command(host, directory, match="", *, chunks=None, visibility=False):
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,252}", host):
         raise ValueError("use a preconfigured SSH host alias")
     if not re.fullmatch(r"/?[a-zA-Z0-9_.][a-zA-Z0-9_./-]{0,255}", directory):
@@ -33,6 +33,12 @@ def command(host, directory, match=""):
         f'cd {shlex.quote(directory)} && exec env XDG_CACHE_HOME="$PWD/.cache" '
         "OPENBLAS_NUM_THREADS=1 .venv/bin/python -m gpubridge.worker"
     )
+    if chunks is not None:
+        from .voxels import check_width
+
+        start += f" --chunks {check_width(chunks)}"
+        if visibility:
+            start += " --visibility"
     if match:
         start += " --match " + shlex.quote(match)
     return [
@@ -60,6 +66,8 @@ def metric(value):
 
 
 class Remote:
+    version, shader_id = VERSION, SHADER_ID
+
     def __init__(self, argv, timeout=10.0, *, software=False):
         if not 0.05 <= timeout <= 120:
             raise ValueError("timeout must be between 0.05 and 120 seconds")
@@ -69,8 +77,9 @@ class Remote:
         try:
             with self.deadline(max(15, timeout)):
                 hello = header(self.process.stdout)
+            self.hello = hello
             self.info = hello.get("adapter")
-            if hello.get("v") != VERSION or hello.get("shader") != SHADER_ID:
+            if hello.get("v") != self.version or hello.get("shader") != self.shader_id:
                 raise ProtocolError("worker protocol or shader mismatch")
             kinds = (
                 ("IntegratedGPU", "DiscreteGPU", "CPU")

@@ -6,6 +6,7 @@ import sys
 from .gpu import GPU
 from .protocol import ProtocolError, encode, greeting, header, pack_counts, parse_request
 from .scene import MAX_BYTES
+from .voxels import MAX_WIDTH
 
 
 def serve(gpu, source, sink):
@@ -41,9 +42,26 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--match", default="")
     parser.add_argument("--software", action="store_true", help="permit software Vulkan for tests")
+    parser.add_argument("--chunks", type=int, choices=range(1, MAX_WIDTH + 1), metavar="WIDTH")
+    parser.add_argument("--visibility", action="store_true")
     args = parser.parse_args()
     try:
-        serve(GPU(match=args.match, software=args.software), sys.stdin.buffer, sys.stdout.buffer)
+        if args.chunks:
+            from .voxel_gpu import LightingGPU
+            from .voxel_wire import serve_chunks
+
+            if args.visibility:
+                from .visibility import VisibilityGPU
+
+                device = VisibilityGPU
+            else:
+                device = LightingGPU
+            gpu = device(args.chunks, match=args.match, software=args.software)
+            serve_chunks(gpu, sys.stdin.buffer, sys.stdout.buffer)
+        else:
+            serve(
+                GPU(match=args.match, software=args.software), sys.stdin.buffer, sys.stdout.buffer
+            )
     except (ValueError, OSError) as exc:
         print(f"worker stopped: {exc}", file=sys.stderr)
         return 2
